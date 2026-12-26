@@ -1,11 +1,13 @@
 # Krikbuzz Live — Deployment Guide (Cloudflare Workers + Vercel)
 
-## Live Backend Endpoint (Already Deployed!)
+## Live Production URLs (Already Deployed!)
 
-- **API Base URL:** `https://krikbuzz-live-backend.divyaattarde94.workers.dev`
-- **WebSocket URL:** `wss://krikbuzz-live-backend.divyaattarde94.workers.dev/ws`
+- **Frontend (Vercel):** `https://krikbuzz-live-seven-pi.vercel.app`
+- **API Base URL (Cloudflare Worker):** `https://krikbuzz-live-backend.divyaattarde94.workers.dev`
+- **WebSocket URL (Cloudflare Worker):** `wss://krikbuzz-live-backend.divyaattarde94.workers.dev/ws`
+- **Worker `CORS_ORIGIN`:** Locked to `https://krikbuzz-live-seven-pi.vercel.app`
 - **Runtime:** Cloudflare Workers + SQLite Durable Object (`MatchHub` with Hibernation WebSockets, idle-aware 3s alarm simulator, rate limits, and `observability` logs & traces enabled).
-- **Config:** [`Backend/wrangler.jsonc`](./Backend/wrangler.jsonc) · **Entry:** [`Backend/src/worker.js`](./Backend/src/worker.js) · **Build:** `cd Backend && npm run build:worker`
+- **Config:** [`Backend/wrangler.jsonc`](./Backend/wrangler.jsonc) · [`Frontend/vercel.json`](./Frontend/vercel.json) · **Entry:** [`Backend/src/worker.js`](./Backend/src/worker.js) · **Build:** `cd Backend && npm run build:worker`
 
 > **Database Architecture Note:** On Cloudflare Workers Free tier, the Worker uses its built-in **SQLite Durable Object** directly for `< 2ms` atomic sequencing, predictions, chat, users, and zero-cold-start WebSocket replay (avoiding `10ms` Free-tier CPU timeouts and needing zero Redis). Local dev / Docker / VPS (`Backend/src/server.js`) continues to use **MongoDB Atlas** (`MONGODB_URI`).
 
@@ -28,19 +30,18 @@ npx wrangler secret put CRICKET_API_KEY
 
 ---
 
-## Step 2 — Deploy `Frontend/` on Vercel
+## Step 2 — Frontend on Vercel (Already Deployed!)
 
-[`Frontend/vercel.json`](./Frontend/vercel.json) is pre-configured.
+[`Frontend/vercel.json`](./Frontend/vercel.json) is linked to `Divyx09/krikbuzz-live` (`rootDirectory: Frontend`, production branch `main`), so every push to `main` redeploys automatically.
 
-1. In [Vercel](https://vercel.com), click **Add New Project** and import **`Divyx09/krikbuzz-live`**.
-2. Set **Root Directory** to `Frontend`.
-3. Add these two Environment Variables:
-   ```env
-   NEXT_PUBLIC_API_URL=https://krikbuzz-live-backend.divyaattarde94.workers.dev
-   NEXT_PUBLIC_WS_URL=wss://krikbuzz-live-backend.divyaattarde94.workers.dev/ws
-   ```
-4. Click **Deploy**.
-5. *(Recommended security hardening)* After getting your exact Vercel URL (e.g. `https://krikbuzz-live.vercel.app`), update `CORS_ORIGIN` in `Backend/wrangler.jsonc` and in the Cloudflare Dashboard from `*` to your exact Vercel URL (no trailing slash).
+Configured Vercel Environment Variables (`production`, `preview`, `development`):
+
+```env
+NEXT_PUBLIC_API_URL=https://krikbuzz-live-backend.divyaattarde94.workers.dev
+NEXT_PUBLIC_WS_URL=wss://krikbuzz-live-backend.divyaattarde94.workers.dev/ws
+```
+
+`CORS_ORIGIN` on the Worker and in [`Backend/wrangler.jsonc`](./Backend/wrangler.jsonc) is already locked to `https://krikbuzz-live-seven-pi.vercel.app`. If you later attach a custom domain, add it (comma-separated, no trailing slash) to `CORS_ORIGIN`.
 
 ---
 

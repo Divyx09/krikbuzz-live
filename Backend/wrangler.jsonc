@@ -11,7 +11,7 @@
   },
   "vars": {
     "NODE_ENV": "production",
-    "CORS_ORIGIN": "*",
+    "CORS_ORIGIN": "https://krikbuzz-live-seven-pi.vercel.app",
     "ADMIN_EMAIL": "admin@krikbuzz.live",
     "ADMIN_NAME": "Match Admin",
     "SIMULATOR_ENABLED": "true",
