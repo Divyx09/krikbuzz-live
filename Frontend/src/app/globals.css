@@ -1,0 +1,298 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --kb-canvas: #f4f6f9;
+  --kb-surface: #ffffff;
+  --kb-surface-soft: #ebf0f6;
+  --kb-border: #dce3ec;
+  --kb-ink: #1e293b;
+  --kb-ink-muted: #64748b;
+  --kb-ink-subtle: #94a3b8;
+  --kb-primary: #2563eb;
+  --kb-primary-hover: #1d4ed8;
+  --kb-primary-soft: #dbeafe;
+  --kb-turf: #10b981;
+  --kb-turf-soft: #d1fae5;
+  --kb-ball: #ef4444;
+  --kb-ball-soft: #fee2e2;
+  --kb-amber: #f59e0b;
+  --kb-amber-soft: #fef3c7;
+}
+
+body {
+  background-color: var(--kb-canvas);
+  color: var(--kb-ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Smooth solid futuristic motion system */
+@keyframes kb-orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kb-orbit-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes kb-float-soft {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes kb-radar-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes kb-zone-ripple {
+  0% {
+    r: 12;
+    opacity: 0.75;
+  }
+  100% {
+    r: 28;
+    opacity: 0;
+  }
+}
+
+@keyframes kb-draw-line {
+  from {
+    stroke-dashoffset: 140;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes kb-score-tick {
+  0% {
+    transform: translateY(8px) scale(0.96);
+    opacity: 0.3;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes kb-ball-pop {
+  0% {
+    transform: scale(0.65) translateY(6px);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.1) translateY(-2px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes kb-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes kb-bail-fly-left {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-14px, -16px) rotate(-52deg);
+    opacity: 0.35;
+  }
+}
+
+@keyframes kb-bail-fly-right {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(14px, -14px) rotate(48deg);
+    opacity: 0.35;
+  }
+}
+
+@keyframes kb-stumps-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-3px);
+  }
+  40% {
+    transform: translateX(3px);
+  }
+  60% {
+    transform: translateX(-2px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes kb-coin-spin {
+  0% {
+    transform: perspective(400px) rotateY(0deg) translateY(0) scale(1);
+  }
+  35% {
+    transform: perspective(400px) rotateY(360deg) translateY(-14px) scale(1.08);
+  }
+  70% {
+    transform: perspective(400px) rotateY(720deg) translateY(-6px) scale(1.04);
+  }
+  100% {
+    transform: perspective(400px) rotateY(1080deg) translateY(0) scale(1);
+  }
+}
+
+@keyframes kb-pitch-delivery {
+  0% {
+    transform: translate(0px, 0px) scale(0.75);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  58% {
+    transform: translate(var(--kb-bounce-x), 0px) scale(1);
+  }
+  100% {
+    transform: translate(210px, -16px) scale(0.95);
+    opacity: 1;
+  }
+}
+
+@keyframes kb-tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kb-orbit-slow {
+  animation: kb-orbit-slow 26s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.kb-orbit-reverse {
+  animation: kb-orbit-reverse 18s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.kb-float-soft {
+  animation: kb-float-soft 5.5s ease-in-out infinite;
+}
+
+.kb-float-delayed {
+  animation: kb-float-soft 6.5s ease-in-out 1.4s infinite;
+}
+
+.kb-radar-ring {
+  animation: kb-radar-ring 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.kb-zone-ripple {
+  animation: kb-zone-ripple 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-draw-line {
+  stroke-dasharray: 140;
+  animation: kb-draw-line 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-score-tick {
+  animation: kb-score-tick 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kb-ball-pop {
+  animation: kb-ball-pop 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kb-bar-rise {
+  transform-origin: bottom;
+  animation: kb-bar-rise 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kb-stumps-shake {
+  animation: kb-stumps-shake 380ms ease-in-out;
+}
+
+.kb-bail-left {
+  animation: kb-bail-fly-left 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-bail-right {
+  animation: kb-bail-fly-right 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-coin-spin {
+  animation: kb-coin-spin 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kb-pitch-delivery {
+  animation: kb-pitch-delivery 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-tab-enter {
+  animation: kb-tab-enter 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-orbit-slow,
+  .kb-orbit-reverse,
+  .kb-float-soft,
+  .kb-float-delayed,
+  .kb-radar-ring,
+  .kb-zone-ripple,
+  .kb-draw-line,
+  .kb-score-tick,
+  .kb-ball-pop,
+  .kb-bar-rise,
+  .kb-stumps-shake,
+  .kb-bail-left,
+  .kb-bail-right,
+  .kb-coin-spin,
+  .kb-pitch-delivery,
+  .kb-tab-enter {
+    animation: none !important;
+  }
+}
