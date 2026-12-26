@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CheckCircle2, Send, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Mic, MicOff, Send, Sparkles } from "lucide-react";
 import { ApiError, askMatch, fetchMatchSummary } from "@/lib/api";
 
 const SUGGESTED_QUESTIONS = [
@@ -19,6 +19,25 @@ export function AskPanel({ matchId, token, incomingSummary }) {
   const [error, setError] = useState(null);
   const [entries, setEntries] = useState([]);
   const [summary, setSummary] = useState(null);
+
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef(null);
+
+  useEffect(() => {
+    const SpeechRec =
+      typeof window !== "undefined"
+        ? window.SpeechRecognition || window.webkitSpeechRecognition
+        : null;
+    setVoiceSupported(Boolean(SpeechRec));
+
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -67,6 +86,46 @@ export function AskPanel({ matchId, token, incomingSummary }) {
     } finally {
       setAsking(false);
     }
+  }
+
+  function handleToggleVoice() {
+    const SpeechRec =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      setListening(true);
+      setError(null);
+    };
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setQuestion(transcript);
+        void submitQuestion(transcript);
+      }
+    };
+    recognition.onerror = () => {
+      setError("Voice input couldn't capture audio. Please type your question.");
+      setListening(false);
+    };
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
   }
 
   return (
@@ -143,6 +202,21 @@ export function AskPanel({ matchId, token, incomingSummary }) {
           placeholder="Ask about score, top scorer, wickets, boundaries, target..."
           className="flex-1 rounded-xl border border-[#dce3ec] bg-[#f4f6f9] px-3.5 py-2.5 text-sm text-[#1e293b] placeholder:text-[#94a3b8] transition focus:border-[#2563eb] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563eb]/15"
         />
+        {voiceSupported && (
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            aria-label={listening ? "Stop voice input" : "Ask by voice"}
+            title={listening ? "Listening... click to stop" : "Ask by voice"}
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] ${
+              listening
+                ? "border-[#ef4444] bg-[#ef4444] text-white"
+                : "border-[#dce3ec] bg-[#f4f6f9] text-[#475569] hover:border-[#2563eb] hover:text-[#2563eb]"
+            }`}
+          >
+            {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </button>
+        )}
         <button
           type="submit"
           disabled={asking || question.trim().length < 2}
@@ -164,7 +238,7 @@ export function AskPanel({ matchId, token, incomingSummary }) {
 
       {entries.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#cbd5e1] bg-[#f4f6f9] p-6 text-center text-sm text-[#64748b]">
-          Tap any prompt above or ask your own question. Try &ldquo;What is the weather?&rdquo; to verify grounded refusal.
+          Tap any prompt above{voiceSupported ? ", use the mic button," : ""} or type your own question. Try &ldquo;What is the weather?&rdquo; to verify grounded refusal.
         </div>
       ) : (
         <ul className="space-y-3">
@@ -178,7 +252,7 @@ export function AskPanel({ matchId, token, incomingSummary }) {
                 {item.answer}
               </p>
               <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-[#64748b]">
-                <span className="rounded-full bg-white px-2 py-0.5 border border-[#dce3ec]">
+                <span className="rounded-full border border-[#dce3ec] bg-white px-2 py-0.5">
                   {item.source === "gemini" ? "Gemini" : "Grounded Local"}
                 </span>
                 {item.snapshot && (

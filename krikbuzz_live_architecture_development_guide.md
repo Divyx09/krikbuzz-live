@@ -1,5 +1,7 @@
 # Krikbuzz Live — Full Architecture & Development Guide
 
+> **Final Implementation Note:** While this blueprint originally listed PostgreSQL and TypeScript, the implemented project uses **MongoDB (`mongodb` driver)** with atomic `$inc` sequencing, unique indexes (`E11000`), and `match_epoch` rollovers; **Express 5 + ES6 JavaScript** (`Backend/`); **Next.js 15 + JavaScript/JSX** (`Frontend/`); **`gemini-3.5-flash-lite`** (replacing `gemini-2.5-flash`, which returned `404` for new keys); and **Redis Pub/Sub + Sorted Set rate limiting** with an automatic single-instance in-memory fallback. See [`krikbuzz_live_project_readme.md`](./krikbuzz_live_project_readme.md) and [`DEPLOYMENT.md`](./DEPLOYMENT.md) for current setup and live endpoints.
+
 This document provides the complete engineering blueprint for building **Krikbuzz Live**, a real-time, mobile-first cricket match centre with WebSocket fan-out, sequence-based reconnect replay, over predictions, moderated fan chat, and grounded AI features.
 
 ---

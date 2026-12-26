@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
+  Bell,
+  BellOff,
+  ChevronDown,
+  ChevronUp,
   LogOut,
   MessageSquare,
   Radio,
@@ -12,54 +16,23 @@ import {
   UserCircle2,
   WifiOff,
 } from "lucide-react";
-import {
-  checkHealth,
-  fetchMatchDetail,
-  simulateBalls,
-} from "@/lib/api";
+import { checkHealth, fetchMatchDetail, simulateBalls } from "@/lib/api";
 import { DEFAULT_MATCH_ID, WS_URL } from "@/lib/config";
 import { useAuth } from "./AuthContext";
 import { AuthModal } from "./AuthModal";
-import { CricketPitchWidget, getBallStyle } from "./CricketPitchWidget";
 import { AskPanel } from "./AskPanel";
 import { ChatPanel } from "./ChatPanel";
+import { CricketPitchWidget, getBallStyle } from "./CricketPitchWidget";
 import { PredictPanel } from "./PredictPanel";
 
 const LAST_SEQ_KEY = `krikbuzz_last_seq_${DEFAULT_MATCH_ID}`;
+const CACHED_MATCH_KEY = `krikbuzz_cached_match_${DEFAULT_MATCH_ID}`;
 
 const TABS = [
-  {
-    id: "live",
-    label: "Live Feed",
-    phase: "Phase 3 WS",
-    summary:
-      "Native WebSocket fan-out with subscribe-first replay buffering so reconnecting fans never miss or duplicate a ball.",
-    icon: Activity,
-  },
-  {
-    id: "predict",
-    label: "Predict",
-    phase: "Phase 4 Live",
-    summary:
-      "Pick 0-5, 6-10, or 11+ runs before each over starts. Score 10 pts exact, 3 pts adjacent, and climb the live leaderboard.",
-    icon: Trophy,
-  },
-  {
-    id: "chat",
-    label: "Fan Chat",
-    phase: "Phase 4 Live",
-    summary:
-      "Live match chatter protected by a 5 messages / 10s sliding-window rate limit and abuse moderation.",
-    icon: MessageSquare,
-  },
-  {
-    id: "ask",
-    label: "Ask AI",
-    phase: "Phase 5 Live",
-    summary:
-      "Grounded Q&A powered strictly by MongoDB/JavaScript verified MATCH_FACTS snapshots.",
-    icon: Sparkles,
-  },
+  { id: "live", label: "Live Feed", icon: Activity },
+  { id: "predict", label: "Predict", icon: Trophy },
+  { id: "chat", label: "Fan Chat", icon: MessageSquare },
+  { id: "ask", label: "Ask AI", icon: Sparkles },
 ];
 
 function FuturisticHeroGeometry() {
@@ -129,12 +102,15 @@ export function MatchCentreShell() {
   const [recentBalls, setRecentBalls] = useState([]);
   const [selectedSeq, setSelectedSeq] = useState(null);
   const [feedError, setFeedError] = useState(null);
+  const [showingCache, setShowingCache] = useState(false);
+  const [showScorecardTable, setShowScorecardTable] = useState(false);
   const [simulating, setSimulating] = useState(false);
 
-  const [wsState, setWsState] = useState("connecting"); // connecting | live | syncing | reconnecting | paused
+  const [wsState, setWsState] = useState("connecting");
   const [pubsubMode, setPubsubMode] = useState(null);
   const [lastReplayInfo, setLastReplayInfo] = useState(null);
   const [manualOffline, setManualOffline] = useState(false);
+  const [wicketAlerts, setWicketAlerts] = useState(false);
   const [incomingChat, setIncomingChat] = useState(null);
   const [leaderboardTick, setLeaderboardTick] = useState(0);
   const [incomingSummary, setIncomingSummary] = useState(null);
@@ -145,10 +121,15 @@ export function MatchCentreShell() {
   const reconnectTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
   const manualOfflineRef = useRef(false);
+  const wicketAlertsRef = useRef(false);
 
   useEffect(() => {
     manualOfflineRef.current = manualOffline;
   }, [manualOffline]);
+
+  useEffect(() => {
+    wicketAlertsRef.current = wicketAlerts;
+  }, [wicketAlerts]);
 
   const persistLastSeq = useCallback((seq) => {
     lastSeqRef.current = seq;
@@ -159,15 +140,28 @@ export function MatchCentreShell() {
     }
   }, []);
 
+  const persistMatchCache = useCallback((nextMatch, nextBalls) => {
+    try {
+      window.localStorage.setItem(
+        CACHED_MATCH_KEY,
+        JSON.stringify({ match: nextMatch, recentBalls: nextBalls.slice(0, 15) })
+      );
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }, []);
+
   const loadSnapshot = useCallback(async () => {
     try {
       const data = await fetchMatchDetail(DEFAULT_MATCH_ID);
       setMatch(data.match);
       setRecentBalls(data.recentBalls || []);
+      setShowingCache(false);
       epochRef.current = data.match.epoch ?? 1;
       if (data.match.lastSeq > lastSeqRef.current) {
         persistLastSeq(data.match.lastSeq);
       }
+      persistMatchCache(data.match, data.recentBalls || []);
       setFeedError(null);
       setApiStatus("online");
       return data.match;
@@ -175,7 +169,7 @@ export function MatchCentreShell() {
       setFeedError(err.message || "Unable to fetch live match data");
       return null;
     }
-  }, [persistLastSeq]);
+  }, [persistLastSeq, persistMatchCache]);
 
   const connectWebSocket = useCallback(
     (sinceOverride = null) => {
@@ -238,7 +232,6 @@ export function MatchCentreShell() {
 
         if (msg.type === "ball" && msg.data) {
           const incoming = msg.data;
-          // Dedup ONLY ball events by seq (never drop commentary patches!).
           if (incoming.seq <= lastSeqRef.current && !msg.replayed) {
             return;
           }
@@ -246,29 +239,53 @@ export function MatchCentreShell() {
             persistLastSeq(incoming.seq);
           }
 
+          setShowingCache(false);
+
+          if (
+            !msg.replayed &&
+            incoming.isWicket &&
+            wicketAlertsRef.current &&
+            typeof window !== "undefined" &&
+            "Notification" in window &&
+            Notification.permission === "granted"
+          ) {
+            const scoreText = msg.scorecard
+              ? `${msg.scorecard.totalRuns}/${msg.scorecard.wickets} (${msg.scorecard.overs})`
+              : "";
+            new Notification("WICKET! — Krikbuzz Live", {
+              body: `${incoming.batter} out (${incoming.wicketType}) ${scoreText}`.trim(),
+            });
+          }
+
+          let updatedBalls = [];
           if (incoming.epoch && incoming.epoch !== epochRef.current) {
             epochRef.current = incoming.epoch;
-            setRecentBalls([incoming]);
+            updatedBalls = [incoming];
+            setRecentBalls(updatedBalls);
           } else {
             setRecentBalls((prev) => {
               if (prev.some((b) => b.seq === incoming.seq)) return prev;
-              return [incoming, ...prev].slice(0, 30);
+              updatedBalls = [incoming, ...prev].slice(0, 30);
+              return updatedBalls;
             });
           }
 
           if (msg.scorecard) {
-            setMatch((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    lastSeq: Math.max(prev.lastSeq || 0, incoming.seq),
-                    epoch: incoming.epoch ?? prev.epoch,
-                    currentInnings: msg.scorecard.currentInnings,
-                    targetRuns: msg.scorecard.targetRuns,
-                    scorecard: msg.scorecard,
-                  }
-                : prev
-            );
+            setMatch((prev) => {
+              if (!prev) return prev;
+              const nextMatch = {
+                ...prev,
+                lastSeq: Math.max(prev.lastSeq || 0, incoming.seq),
+                epoch: incoming.epoch ?? prev.epoch,
+                currentInnings: msg.scorecard.currentInnings,
+                targetRuns: msg.scorecard.targetRuns,
+                scorecard: msg.scorecard,
+              };
+              if (updatedBalls.length > 0) {
+                persistMatchCache(nextMatch, updatedBalls);
+              }
+              return nextMatch;
+            });
           }
           return;
         }
@@ -317,14 +334,29 @@ export function MatchCentreShell() {
         // Error is followed by close, which schedules backoff reconnect.
       };
     },
-    [loadSnapshot, persistLastSeq]
+    [loadSnapshot, persistLastSeq, persistMatchCache]
   );
 
   useEffect(() => {
     let mounted = true;
-    const saved = window.localStorage.getItem(LAST_SEQ_KEY);
-    if (saved && /^\d+$/.test(saved)) {
-      lastSeqRef.current = Number.parseInt(saved, 10);
+    const savedSeq = window.localStorage.getItem(LAST_SEQ_KEY);
+    if (savedSeq && /^\d+$/.test(savedSeq)) {
+      lastSeqRef.current = Number.parseInt(savedSeq, 10);
+    }
+
+    // Hydrate immediately from cached scorecard snapshot for instant / offline view.
+    try {
+      const cachedRaw = window.localStorage.getItem(CACHED_MATCH_KEY);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        if (parsed?.match) {
+          setMatch(parsed.match);
+          setRecentBalls(parsed.recentBalls || []);
+          setShowingCache(true);
+        }
+      }
+    } catch {
+      // Ignore corrupt cache entries.
     }
 
     checkHealth()
@@ -373,13 +405,38 @@ export function MatchCentreShell() {
     }
   }
 
+  async function handleToggleWicketAlerts() {
+    if (wicketAlerts) {
+      setWicketAlerts(false);
+      return;
+    }
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setFeedError("Browser notifications are not supported on this device.");
+      return;
+    }
+    if (Notification.permission === "granted") {
+      setWicketAlerts(true);
+      return;
+    }
+    if (Notification.permission !== "denied") {
+      const permission = await Notification.requestPermission();
+      if (permission === "granted") {
+        setWicketAlerts(true);
+        return;
+      }
+    }
+    setFeedError("Allow notification permissions in your browser to enable wicket alerts.");
+  }
+
   async function handleAdminSimulate(count) {
     if (!token) return;
     setSimulating(true);
     try {
       await simulateBalls(DEFAULT_MATCH_ID, count, token);
       if (manualOffline) {
-        setLastReplayInfo(`Generated ${count} ball(s) while disconnected — reconnect to catch up.`);
+        setLastReplayInfo(
+          `Generated ${count} ball(s) while disconnected — reconnect to catch up.`
+        );
       }
       setSelectedSeq(null);
     } catch (err) {
@@ -394,7 +451,6 @@ export function MatchCentreShell() {
     TABS.findIndex((t) => t.id === activeTab)
   );
   const currentTab = TABS[activeIndex];
-  const TabIcon = currentTab.icon;
 
   const sc = match?.scorecard ?? null;
   const focusedBall =
@@ -549,29 +605,53 @@ export function MatchCentreShell() {
                   Innings {sc.currentInnings} &bull; Seq #{sc.lastSeq}
                 </span>
               )}
+              {showingCache && (
+                <span className="rounded-full bg-[#fef3c7] px-2.5 py-1 text-[11px] font-semibold text-[#92400e]">
+                  Cached snapshot
+                </span>
+              )}
             </div>
 
-            <button
-              type="button"
-              onClick={handleToggleDrop}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                manualOffline
-                  ? "border-[#10b981] bg-[#10b981] text-white hover:bg-[#059669]"
-                  : "border-[#dce3ec] bg-[#f4f6f9] text-[#475569] hover:bg-[#ebf0f6]"
-              }`}
-            >
-              {manualOffline ? (
-                <>
-                  <RefreshCw className="h-3 w-3" />
-                  Reconnect &amp; Replay
-                </>
-              ) : (
-                <>
-                  <WifiOff className="h-3 w-3" />
-                  Test Drop
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleToggleWicketAlerts}
+                aria-label={wicketAlerts ? "Disable wicket alerts" : "Enable wicket alerts"}
+                title={wicketAlerts ? "Wicket alerts on" : "Enable wicket alerts"}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                  wicketAlerts
+                    ? "border-[#2563eb] bg-[#dbeafe] text-[#1d4ed8]"
+                    : "border-[#dce3ec] bg-[#f4f6f9] text-[#475569] hover:bg-[#ebf0f6]"
+                }`}
+              >
+                {wicketAlerts ? <Bell className="h-3 w-3" /> : <BellOff className="h-3 w-3" />}
+                <span className="hidden sm:inline">
+                  {wicketAlerts ? "Alerts On" : "Alerts"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleDrop}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  manualOffline
+                    ? "border-[#10b981] bg-[#10b981] text-white hover:bg-[#059669]"
+                    : "border-[#dce3ec] bg-[#f4f6f9] text-[#475569] hover:bg-[#ebf0f6]"
+                }`}
+              >
+                {manualOffline ? (
+                  <>
+                    <RefreshCw className="h-3 w-3" />
+                    Reconnect &amp; Replay
+                  </>
+                ) : (
+                  <>
+                    <WifiOff className="h-3 w-3" />
+                    Test Drop
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="relative z-10 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -725,6 +805,83 @@ export function MatchCentreShell() {
                   </p>
                 </div>
               </div>
+
+              {/* Expandable Full Scorecard Table */}
+              {sc && (sc.batters?.length > 0 || sc.bowlers?.length > 0) && (
+                <div className="rounded-2xl border border-[#dce3ec] bg-[#f4f6f9]">
+                  <button
+                    type="button"
+                    onClick={() => setShowScorecardTable((v) => !v)}
+                    className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-[#1e293b] transition hover:bg-[#ebf0f6] rounded-2xl"
+                  >
+                    <span>
+                      Full Innings {sc.currentInnings} Scorecard ({sc.batters.length} batters &bull; {sc.bowlers.length} bowlers)
+                    </span>
+                    {showScorecardTable ? (
+                      <ChevronUp className="h-4 w-4 text-[#64748b]" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-[#64748b]" />
+                    )}
+                  </button>
+
+                  {showScorecardTable && (
+                    <div className="grid gap-4 border-t border-[#dce3ec] p-4 md:grid-cols-2">
+                      <div className="overflow-x-auto rounded-xl bg-white p-3 border border-[#dce3ec]">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-[#ebf0f6] text-[10px] uppercase tracking-wider text-[#94a3b8]">
+                              <th className="pb-2 font-semibold">Batter</th>
+                              <th className="pb-2 text-right font-semibold">R</th>
+                              <th className="pb-2 text-right font-semibold">B</th>
+                              <th className="pb-2 text-right font-semibold">4s/6s</th>
+                              <th className="pb-2 text-right font-semibold">SR</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#f4f6f9] font-mono">
+                            {sc.batters.map((b) => (
+                              <tr key={b.name}>
+                                <td className="py-1.5 font-sans font-semibold text-[#1e293b]">
+                                  {b.name}
+                                  {!b.out && <span className="text-[#10b981]"> *</span>}
+                                </td>
+                                <td className="py-1.5 text-right font-bold text-[#1e293b]">{b.runs}</td>
+                                <td className="py-1.5 text-right text-[#64748b]">{b.balls}</td>
+                                <td className="py-1.5 text-right text-[#64748b]">{b.fours}/{b.sixes}</td>
+                                <td className="py-1.5 text-right text-[#64748b]">{b.strikeRate}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="overflow-x-auto rounded-xl bg-white p-3 border border-[#dce3ec]">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-[#ebf0f6] text-[10px] uppercase tracking-wider text-[#94a3b8]">
+                              <th className="pb-2 font-semibold">Bowler</th>
+                              <th className="pb-2 text-right font-semibold">O</th>
+                              <th className="pb-2 text-right font-semibold">R</th>
+                              <th className="pb-2 text-right font-semibold">W</th>
+                              <th className="pb-2 text-right font-semibold">ECON</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#f4f6f9] font-mono">
+                            {sc.bowlers.map((bw) => (
+                              <tr key={bw.name}>
+                                <td className="py-1.5 font-sans font-semibold text-[#1e293b]">{bw.name}</td>
+                                <td className="py-1.5 text-right text-[#64748b]">{bw.overs}</td>
+                                <td className="py-1.5 text-right text-[#64748b]">{bw.runs}</td>
+                                <td className="py-1.5 text-right font-bold text-[#2563eb]">{bw.wickets}</td>
+                                <td className="py-1.5 text-right text-[#64748b]">{bw.economy.toFixed(2)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div>
                 <div className="mb-3 flex items-center justify-between gap-2">
