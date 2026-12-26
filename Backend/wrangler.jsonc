@@ -1,0 +1,37 @@
+{
+  "name": "krikbuzz-live-backend",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "NODE_ENV": "production",
+    "CORS_ORIGIN": "*",
+    "ADMIN_EMAIL": "admin@krikbuzz.live",
+    "ADMIN_NAME": "Match Admin",
+    "SIMULATOR_ENABLED": "true",
+    "SIMULATOR_INTERVAL_MS": "3000",
+    "CRICKET_API_URL": "https://api.cricapi.com/v1",
+    "EXTERNAL_FEED_POLL_MS": "60000",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MATCH_HUB",
+        "class_name": "MatchHub"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["MatchHub"]
+    }
+  ]
+}

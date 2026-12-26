@@ -20,13 +20,18 @@ async function ensureIndexes() {
   );
   console.log("[migrate] Indexes ensured: balls");
 
-  const existingPredIndexes = await predictions.indexes();
-  const legacyPredIdx = existingPredIndexes.find(
-    (idx) => idx.name === "uniq_predictions_user_over"
-  );
-  if (legacyPredIdx && !("epoch" in (legacyPredIdx.key || {}))) {
-    await predictions.dropIndex("uniq_predictions_user_over");
-    console.log("[migrate] Dropped legacy index: predictions.uniq_predictions_user_over");
+  try {
+    const existingPredIndexes = await predictions.indexes();
+    const legacyPredIdx = existingPredIndexes.find(
+      (idx) => idx.name === "uniq_predictions_user_over"
+    );
+    if (legacyPredIdx && !("epoch" in (legacyPredIdx.key || {}))) {
+      await predictions.dropIndex("uniq_predictions_user_over");
+      console.log("[migrate] Dropped legacy index: predictions.uniq_predictions_user_over");
+    }
+  } catch (err) {
+    // Fresh databases do not have the collection yet (NamespaceNotFound = 26).
+    if (err?.code !== 26) throw err;
   }
 
   await predictions.createIndex(
