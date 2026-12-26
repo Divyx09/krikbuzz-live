@@ -5,7 +5,7 @@
 - **Frontend (Vercel):** `https://krikbuzz-live-seven-pi.vercel.app`
 - **API Base URL (Cloudflare Worker):** `https://krikbuzz-live-backend.divyaattarde94.workers.dev`
 - **WebSocket URL (Cloudflare Worker):** `wss://krikbuzz-live-backend.divyaattarde94.workers.dev/ws`
-- **Worker `CORS_ORIGIN`:** Locked to `https://krikbuzz-live-seven-pi.vercel.app`
+- **Worker `CORS_ORIGIN`:** Locked to `https://krikbuzz-live-seven-pi.vercel.app` and `https://krikbuzz-live-divyx09s-projects.vercel.app`
 - **Runtime:** Cloudflare Workers + SQLite Durable Object (`MatchHub` with Hibernation WebSockets, idle-aware 3s alarm simulator, rate limits, and `observability` logs & traces enabled).
 - **Config:** [`Backend/wrangler.jsonc`](./Backend/wrangler.jsonc) · [`Frontend/vercel.json`](./Frontend/vercel.json) · **Entry:** [`Backend/src/worker.js`](./Backend/src/worker.js) · **Build:** `cd Backend && npm run build:worker`
 
@@ -41,7 +41,7 @@ NEXT_PUBLIC_API_URL=https://krikbuzz-live-backend.divyaattarde94.workers.dev
 NEXT_PUBLIC_WS_URL=wss://krikbuzz-live-backend.divyaattarde94.workers.dev/ws
 ```
 
-`CORS_ORIGIN` on the Worker and in [`Backend/wrangler.jsonc`](./Backend/wrangler.jsonc) is already locked to `https://krikbuzz-live-seven-pi.vercel.app`. If you later attach a custom domain, add it (comma-separated, no trailing slash) to `CORS_ORIGIN`.
+`CORS_ORIGIN` on the Worker and in [`Backend/wrangler.jsonc`](./Backend/wrangler.jsonc) allows `https://krikbuzz-live-seven-pi.vercel.app` and `https://krikbuzz-live-divyx09s-projects.vercel.app`. If you later attach a custom domain, add it (comma-separated, no trailing slash) to `CORS_ORIGIN`.
 
 ---
 
