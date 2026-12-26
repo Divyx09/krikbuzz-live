@@ -16,7 +16,12 @@ import {
   UserCircle2,
   WifiOff,
 } from "lucide-react";
-import { checkHealth, fetchMatchDetail, simulateBalls } from "@/lib/api";
+import {
+  checkHealth,
+  fetchExternalMatches,
+  fetchMatchDetail,
+  simulateBalls,
+} from "@/lib/api";
 import { DEFAULT_MATCH_ID, WS_URL } from "@/lib/config";
 import { useAuth } from "./AuthContext";
 import { AuthModal } from "./AuthModal";
@@ -114,6 +119,7 @@ export function MatchCentreShell() {
   const [incomingChat, setIncomingChat] = useState(null);
   const [leaderboardTick, setLeaderboardTick] = useState(0);
   const [incomingSummary, setIncomingSummary] = useState(null);
+  const [externalFeed, setExternalFeed] = useState(null);
 
   const lastSeqRef = useRef(0);
   const epochRef = useRef(1);
@@ -366,6 +372,12 @@ export function MatchCentreShell() {
       .catch(() => {
         if (mounted) setApiStatus("offline");
       });
+
+    fetchExternalMatches()
+      .then((data) => {
+        if (mounted) setExternalFeed(data);
+      })
+      .catch(() => {});
 
     loadSnapshot().then(() => {
       if (mounted) connectWebSocket(null);
@@ -739,6 +751,57 @@ export function MatchCentreShell() {
           simulating={simulating}
           onSimulate={handleAdminSimulate}
         />
+
+        {externalFeed?.configured && externalFeed.matches?.length > 0 && (
+          <section
+            aria-label="Live world cricket scores"
+            className="rounded-3xl border border-[#dce3ec] bg-white p-5"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#2563eb]">
+                  External Live Feed &bull; CricketData
+                </p>
+                <h3 className="text-sm font-bold text-[#1e293b]">
+                  Real-World Matches Around the Globe
+                </h3>
+              </div>
+              <span className="rounded-full bg-[#ebf0f6] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#64748b]">
+                {externalFeed.matches.length} live
+              </span>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {externalFeed.matches.slice(0, 6).map((m) => (
+                <div
+                  key={m.id}
+                  className="rounded-2xl border border-[#dce3ec] bg-[#f4f6f9] p-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-md bg-[#dbeafe] px-1.5 py-0.5 text-[10px] font-bold text-[#1d4ed8]">
+                      {m.matchType}
+                    </span>
+                    <span className="text-[10px] font-semibold text-[#64748b]">
+                      {m.matchEnded ? "Final" : m.matchStarted ? "Live" : "Upcoming"}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 truncate text-xs font-bold text-[#1e293b]">
+                    {m.name}
+                  </p>
+                  {m.scores.length > 0 && (
+                    <div className="mt-1 space-y-0.5 font-mono text-[11px] text-[#475569]">
+                      {m.scores.slice(0, 2).map((s, idx) => (
+                        <p key={idx} className="truncate">
+                          {s.inning}: <strong className="text-[#1e293b]">{s.runs}/{s.wickets}</strong> ({s.overs})
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-1 truncate text-[10px] text-[#64748b]">{m.status}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section
           key={currentTab.id}

@@ -14,6 +14,10 @@ import {
   startDemoSimulator,
   stopDemoSimulator,
 } from "./services/matchEngine.js";
+import {
+  startExternalFeedPoller,
+  stopExternalFeedPoller,
+} from "./services/externalFeed.js";
 
 const app = createApp();
 const server = http.createServer(app);
@@ -72,12 +76,16 @@ async function start() {
     if (env.SIMULATOR_ENABLED && env.NODE_ENV !== "test") {
       startDemoSimulator(env.SIMULATOR_INTERVAL_MS);
     }
+    if (env.NODE_ENV !== "test") {
+      startExternalFeedPoller();
+    }
   });
 }
 
 async function shutdown(signal) {
   console.log(`[server] Received ${signal}, shutting down...`);
   stopDemoSimulator();
+  stopExternalFeedPoller();
   if (unsubscribeScorer) {
     unsubscribeScorer();
     unsubscribeScorer = null;

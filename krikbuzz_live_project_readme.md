@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A real-time, mobile-first cricket match centre built with **Express 5 (ES6 JavaScript)**, **MongoDB**, **Native WebSockets (`ws`)**, **Redis Pub/Sub** *(with automatic in-memory fallback)*, **Next.js 15 (JavaScript/JSX)**, and **Gemini AI (`gemini-3.5-flash-lite`)**.
+A real-time, mobile-first cricket match centre built with **Express 5 (ES6 JavaScript)**, **MongoDB**, **Native WebSockets (`ws`)**, **Redis Pub/Sub** *(with automatic in-memory fallback)*, **Next.js 16 (JavaScript/JSX)**, and **Gemini AI (`gemini-3.5-flash-lite`)**.
 
 Delivers **sub-second live score updates**, **zero-gap reconnect replay**, **over predictions with auto-scoring & live leaderboards**, **rate-limited & moderated fan chat**, and **grounded match Q&A**.
 
@@ -96,6 +96,7 @@ Open [http://localhost:3000](http://localhost:3000) to watch the live `demo` mat
 | `POST /api/auth/login` | Public | `{ email, password }` → `200 { token, user }` |
 | `GET /api/auth/me` | Bearer | Current authenticated user profile |
 | `GET /api/matches` | Public | Match list with live scorecard summaries |
+| `GET /api/matches/external` | Public | Optional real-world live matches via CricketData.org (`CRICKET_API_KEY`) |
 | `GET /api/matches/:id` | Public | Full match snapshot + latest 30 deliveries |
 | `GET /api/matches/:id/balls?since=<seq>` | Public | Deliveries strictly after `seq` ordered ascending |
 | `POST /api/matches/:id/simulate` | Bearer (`admin`) | Generate `{ count }` (`1..50`) deliveries (`403` for `fan`) |
@@ -115,7 +116,7 @@ Open [http://localhost:3000](http://localhost:3000) to watch the live `demo` mat
 ```bash
 cd Backend
 
-# 32 unit & integration tests across Phases 1–5
+# 34 unit & integration tests across Phases 1–5 + external adapter
 npm test
 
 # 50-client WebSocket fan-out (< 1s) & zero-gap reconnect replay benchmark
@@ -139,7 +140,7 @@ krikbuzz-live/
 │   │   └── services/        # matchEngine, moderation, matchAi
 │   ├── scripts/             # 50-client WebSocket load & replay test
 │   └── test/                # node:test suites (Phases 1–5)
-├── Frontend/                # Next.js 15 App Router + JavaScript/JSX + Tailwind v4
+├── Frontend/                # Next.js 16 App Router + JavaScript/JSX + Tailwind v4
 │   └── src/
 │       ├── app/             # layout, page, globals, manifest, icon
 │       ├── components/      # MatchCentreShell, CricketPitchWidget, PredictPanel, ChatPanel, AskPanel, Auth

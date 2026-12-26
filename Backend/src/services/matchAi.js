@@ -6,9 +6,14 @@ import { publishMatchEvent } from "../realtime/wsHub.js";
 const REFUSAL_TEXT =
   "I can't answer that from the available live match data. Ask me about the score, overs, run rate, top batters, top bowlers, boundaries, extras, recent overs, or target.";
 
+let geminiCooldownUntil = 0;
+let lastAiCommentaryAt = 0;
+const AI_COMMENTARY_MIN_GAP_MS = 20_000;
+
 function isGeminiConfigured() {
   return Boolean(
-    env.GEMINI_API_KEY &&
+    Date.now() >= geminiCooldownUntil &&
+      env.GEMINI_API_KEY &&
       env.GEMINI_API_KEY.trim() !== "" &&
       env.GEMINI_API_KEY.trim() !== "your-gemini-api-key"
   );
@@ -37,6 +42,11 @@ async function callGemini(prompt, { temperature = 0.2, jsonMode = false, timeout
       body: JSON.stringify(body),
     });
 
+    if (res.status === 429) {
+      geminiCooldownUntil = Date.now() + 60_000;
+      console.warn("[ai] Gemini quota rate-limited (429); backing off 60s with local fallback.");
+      return null;
+    }
     if (!res.ok) return null;
     const data = await res.json();
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
@@ -132,7 +142,14 @@ export async function generateBallCommentaryAsync(serializedBall) {
   let commentary = fallback;
   let source = "local";
 
-  if (isGeminiConfigured()) {
+  const isHighlightBall =
+    serializedBall.isWicket ||
+    serializedBall.runsOffBat === 4 ||
+    serializedBall.runsOffBat === 6;
+  const gapElapsed = Date.now() - lastAiCommentaryAt >= AI_COMMENTARY_MIN_GAP_MS;
+
+  if (isGeminiConfigured() && (isHighlightBall || gapElapsed)) {
+    lastAiCommentaryAt = Date.now();
     const prompt = [
       "You are a crisp cricket commentator. Write EXACTLY ONE lively sentence (max 22 words) describing ONLY this single ball JSON.",
       "Do NOT invent totals, partnerships, records, or players not in the JSON.",

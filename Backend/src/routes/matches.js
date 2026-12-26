@@ -10,6 +10,7 @@ import {
   serializeMatch,
   simulateMatchBalls,
 } from "../services/matchEngine.js";
+import { fetchExternalLiveMatches } from "../services/externalFeed.js";
 
 const simulateBodySchema = z.object({
   count: z.coerce.number().int().min(1).max(50).default(1),
@@ -46,6 +47,11 @@ matchesRouter.get("/", async (_req, res) => {
   );
 
   res.status(200).json({ matches: enriched });
+});
+
+matchesRouter.get("/external", async (_req, res) => {
+  const result = await fetchExternalLiveMatches();
+  res.status(200).json(result);
 });
 
 matchesRouter.get("/:id", async (req, res) => {

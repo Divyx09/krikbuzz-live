@@ -40,6 +40,7 @@ export function createApp() {
         login: "POST /api/auth/login",
         me: "GET /api/auth/me",
         matches: "GET /api/matches",
+        externalMatches: "GET /api/matches/external",
         matchDetail: "GET /api/matches/:id",
         matchBalls: "GET /api/matches/:id/balls?since=<seq>",
         simulate: "POST /api/matches/:id/simulate (admin)",

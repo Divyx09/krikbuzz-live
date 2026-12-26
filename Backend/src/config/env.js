@@ -29,6 +29,9 @@ const envSchema = z.object({
   ADMIN_NAME: z.string().min(1).max(80).default("Match Admin"),
   SIMULATOR_ENABLED: booleanFlag.transform((val) => val ?? true),
   SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(500).max(60_000).default(3_000),
+  CRICKET_API_URL: z.string().default("https://api.cricapi.com/v1"),
+  CRICKET_API_KEY: z.string().optional().default(""),
+  EXTERNAL_FEED_POLL_MS: z.coerce.number().int().min(15_000).max(600_000).default(60_000),
   GEMINI_API_KEY: z.string().optional().default(""),
   GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
 });

@@ -66,6 +66,10 @@ export async function fetchMatches() {
   return apiRequest("/api/matches", { cache: "no-store" });
 }
 
+export async function fetchExternalMatches() {
+  return apiRequest("/api/matches/external", { cache: "no-store" });
+}
+
 export async function fetchMatchDetail(matchId) {
   return apiRequest(`/api/matches/${encodeURIComponent(matchId)}`, {
     cache: "no-store",
